@@ -24,7 +24,7 @@ export async function rateLimitMiddleware(
     pipeline.zCard(redisKey);
     
     // Add current request timestamp
-    pipeline.zAdd(redisKey, { score: now, value: now.toString() });
+    pipeline.zAdd(redisKey, { score: now, value: `${now}-${Math.random()}` });
 
     // Set TTL so redis auto-cleans this key
     pipeline.expire(redisKey, 60);
