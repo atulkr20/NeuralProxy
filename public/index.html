@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeuralProxy — Gateway CLI</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: #0a0e17;
+      color: #e6edf3;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .terminal {
+      width: 100%;
+      max-width: 900px;
+      height: 82vh;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+    }
+
+    .titlebar {
+      background: #161b22;
+      padding: 10px 14px;
+      border-bottom: 1px solid #30363d;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      color: #8b949e;
+    }
+
+    .dots {
+      display: flex;
+      gap: 7px;
+    }
+
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+    }
+    .dot.red { background: #ff5f56; }
+    .dot.yellow { background: #ffbd2e; }
+    .dot.green { background: #27c93f; }
+
+    .toolbar {
+      background: #161b22;
+      padding: 8px 14px;
+      border-bottom: 1px solid #30363d;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pill {
+      background: #21262d;
+      color: #c9d1d9;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-family: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .pill:hover {
+      background: #30363d;
+      color: #ffffff;
+    }
+
+    .pill.docs {
+      margin-left: auto;
+      color: #58a6ff;
+    }
+
+    .output {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+      font-size: 14px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .line { margin-bottom: 6px; }
+    .cyan { color: #58a6ff; }
+    .green { color: #3fb950; }
+    .amber { color: #d29922; }
+    .red { color: #f85149; }
+    .muted { color: #8b949e; }
+
+    .input-row {
+      display: flex;
+      align-items: center;
+      padding: 12px 16px;
+      border-top: 1px solid #30363d;
+      background: #0d1117;
+      gap: 8px;
+    }
+
+    .prompt {
+      color: #3fb950;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+
+    input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #e6edf3;
+      font-family: inherit;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="terminal">
+    <div class="titlebar">
+      <div class="dots">
+        <span class="dot red"></span>
+        <span class="dot yellow"></span>
+        <span class="dot green"></span>
+      </div>
+      <span>neuralproxy — gateway-cli</span>
+      <span class="green">● demo ready</span>
+    </div>
+
+    <div class="toolbar">
+      <button class="pill" onclick="runCommand('demo-cache')">demo-cache</button>
+      <button class="pill" onclick="runCommand('stats')">stats</button>
+      <button class="pill" onclick="prefillChat()">chat "..."</button>
+      <button class="pill" onclick="runCommand('help')">help</button>
+      <button class="pill" onclick="runCommand('clear')">clear</button>
+      <a class="pill docs" href="/api-docs" target="_blank">api-docs ↗</a>
+    </div>
+
+    <div id="output" class="output"></div>
+
+    <form id="cmd-form" class="input-row">
+      <span class="prompt">neuralproxy:~$</span>
+      <input
+        id="cmd-input"
+        type="text"
+        placeholder='Type "help" or click a preset above...'
+        autocomplete="off"
+        autofocus
+      />
+    </form>
+  </div>
+
+  <script>
+    const outputEl = document.getElementById("output");
+    const inputEl = document.getElementById("cmd-input");
+    const formEl = document.getElementById("cmd-form");
+    const DEFAULT_MODEL = "openai/gpt-oss-20b";
+
+    function print(text, className = "") {
+      const div = document.createElement("div");
+      div.className = "line " + className;
+      div.textContent = text;
+      outputEl.appendChild(div);
+      outputEl.scrollTop = outputEl.scrollHeight;
+    }
+
+    function printBanner() {
+      print("NeuralProxy v1.0.0 | Multi-Provider LLM Gateway", "cyan");
+      print('Click a preset above or type "help" to get started.', "muted");
+      print("");
+    }
+
+    function prefillChat() {
+      inputEl.value = 'chat "What is Docker?"';
+      inputEl.focus();
+    }
+
+    async function sendChat(promptText) {
+      const start = performance.now();
+
+      const res = await fetch("/demo/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: DEFAULT_MODEL,
+          messages: [{ role: "user", content: promptText }],
+        }),
+      });
+
+      const data = await res.json();
+      const latency = Math.round(performance.now() - start);
+
+      if (!res.ok) {
+        print("Error (" + res.status + "): " + (data.error || "Request failed"), "red");
+        return;
+      }
+
+      print(data.content || "(empty response)");
+      const isCache = data.provider_used === "cache" || data.provider_used === "semantic_cache";
+      const meta = `[provider: ${data.provider_used} | cache_hit: ${Boolean(data.cache_hit ?? isCache)} | latency: ${latency}ms | cost: $${data.cost_usd ?? 0}]`;
+      print(meta, isCache ? "green" : "amber");
+      print("");
+    }
+
+    async function runDemoCache() {
+      print('> [1/2] Sending: "What is Docker?"', "muted");
+      await sendChat("What is Docker?");
+
+      print('> [2/2] Sending: "Explain what Docker is"', "muted");
+      await sendChat("Explain what Docker is");
+    }
+
+    async function runStats() {
+      const res = await fetch("/demo/stats");
+      const data = await res.json();
+
+      if (!res.ok) {
+        print("Error (" + res.status + "): " + (data.error || "Failed to fetch stats"), "red");
+        return;
+      }
+
+      print("--- Usage Stats ---", "cyan");
+      print("Total Requests : " + data.totalRequests);
+      print("Input Tokens   : " + data.totalInputTokens);
+      print("Output Tokens  : " + data.totalOutputTokens);
+      print("Total Cost USD : $" + Number(data.totalCostUsd || 0).toFixed(6));
+      print("");
+    }
+
+    async function runCommand(raw) {
+      const cmd = raw.trim();
+      if (!cmd) return;
+
+      print("neuralproxy:~$ " + cmd, "green");
+
+      if (cmd === "clear") {
+        outputEl.innerHTML = "";
+        printBanner();
+        return;
+      }
+
+      if (cmd === "help") {
+        print("Available commands:", "cyan");
+        print('  chat "<prompt>"  Send a prompt through NeuralProxy');
+        print("  demo-cache       Test Tier 1 + Tier 2 semantic cache");
+        print("  stats            Show live usage & cost stats");
+        print("  docs             Open Swagger API docs");
+        print("  clear            Clear terminal");
+        print("");
+        return;
+      }
+
+      if (cmd === "docs") {
+        window.open("/api-docs", "_blank");
+        print("Opened /api-docs in a new tab.", "muted");
+        return;
+      }
+
+      if (cmd === "demo-cache") {
+        await runDemoCache();
+        return;
+      }
+
+      if (cmd === "stats") {
+        await runStats();
+        return;
+      }
+
+      if (cmd.startsWith("chat ")) {
+        const promptText = cmd.slice(5).trim().replace(/^["']|["']$/g, "");
+        if (!promptText) {
+          print('Usage: chat "Your prompt here"', "amber");
+          return;
+        }
+        await sendChat(promptText);
+        return;
+      }
+
+      print(`Unknown command: ${cmd}. Type "help" for options.`, "red");
+    }
+
+    formEl.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const val = inputEl.value;
+      inputEl.value = "";
+      await runCommand(val);
+    });
+
+    printBanner();
+  </script>
+</body>
+</html>

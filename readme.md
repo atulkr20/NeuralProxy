@@ -1,8 +1,6 @@
 # NeuralProxy
 
-A production-grade AI Gateway built in Node.js/TypeScript that acts as a unified proxy layer in front of multiple LLM providers. It handles intelligent routing, automatic provider failover, per-API-key rate limiting, prompt caching, async cost tracking, and a full analytics API.
-
-Think of it as Nginx — but for LLMs.
+A production-grade AI Gateway built in Node.js/TypeScript that acts as a unified proxy layer in front of multiple LLM providers. It handles intelligent routing, automatic provider failover, per-API-key rate limiting, 2-tier prompt caching, async cost tracking, and a full analytics API.
 
 ---
 

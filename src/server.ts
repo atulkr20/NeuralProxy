@@ -3,6 +3,7 @@ import dns from "dns";
 dns.setDefaultResultOrder("ipv4first");
 
 import express from "express";
+import path from "path";
 import "./types";
 
 import keysRouter from "./routes/keys.routes";
@@ -14,6 +15,7 @@ import { swaggerSpec } from "./swagger";
 
 const app = express();
 app.use(express.json());
+app.use(express.static(path.join(__dirname, "../public")));
 
 // Start background worker
 startLoggerWorker();
@@ -48,7 +50,7 @@ app.get("/docs", (req, res) => {
   res.redirect("/api-docs");
 });
 
-app.get("/", (req, res) => {
+app.get("/info", (req, res) => {
   res.json({
     service: "NeuralProxy",
     description: "AI gateway with multi-provider LLM routing and rate limiting",
@@ -71,6 +73,48 @@ app.get("/health", (req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
+
+// Public demo endpoints so visitors can test the CLI without an API key
+app.post("/demo/chat", async (req, res) => {
+  const demoKey = process.env.DEMO_API_KEY;
+  if (!demoKey) {
+    res.status(503).json({ error: "Demo key not configured on server (set DEMO_API_KEY in .env)" });
+    return;
+  }
+
+  try {
+    const upstream = await fetch(`http://127.0.0.1:${PORT}/v1/chat`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${demoKey}`,
+      },
+      body: JSON.stringify(req.body),
+    });
+    const data = await upstream.json();
+    res.status(upstream.status).json(data);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || "Demo request failed" });
+  }
+});
+
+app.get("/demo/stats", async (req, res) => {
+  const demoKey = process.env.DEMO_API_KEY;
+  if (!demoKey) {
+    res.status(503).json({ error: "Demo key not configured on server (set DEMO_API_KEY in .env)" });
+    return;
+  }
+
+  try {
+    const upstream = await fetch(`http://127.0.0.1:${PORT}/v1/analytics/usage`, {
+      headers: { Authorization: `Bearer ${demoKey}` },
+    });
+    const data = await upstream.json();
+    res.status(upstream.status).json(data);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || "Demo stats failed" });
+  }
+});
 
 app.listen(PORT, () => {
   console.log(`NeuralProxy server running on port ${PORT}`);
