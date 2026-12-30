@@ -1,8 +1,8 @@
+import "dotenv/config";
 import dns from "dns";
 dns.setDefaultResultOrder("ipv4first");
 
 import express from "express";
-import dotenv from "dotenv";
 import "./types";
 
 import keysRouter from "./routes/keys.routes";
@@ -11,8 +11,6 @@ import chatRouter from "./routes/chat.routes";
 import { startLoggerWorker } from "./workers/logger.worker";
 import swaggerUi from "swagger-ui-express";
 import { swaggerSpec } from "./swagger";
-
-dotenv.config();
 
 const app = express();
 app.use(express.json());

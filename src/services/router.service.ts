@@ -15,6 +15,7 @@ const adapterMap: Record<string, ProviderAdapter> = {
 
 export async function routeRequest(
     request: ChatRequest,
+    allowedProviders: string[],
     preferredProvider?: string
 ): Promise<ChatResponse & { fallbackUsed: boolean }> {
 
@@ -25,23 +26,18 @@ export async function routeRequest(
         orderBy: { priority: 'asc' },
     });
 
-    let adaptersToTry: ProviderAdapter[] = [];
+    // Keep only the providers this API key is allowed to use
+    const names = providerConfigs
+        .map((config) => config.provider)
+        .filter((name) => allowedProviders.includes(name) && adapterMap[name]);
 
-    if(preferredProvider && adapterMap[preferredProvider]) {
-        adaptersToTry.push(adapterMap[preferredProvider]);
-
-        for(const config of providerConfigs) {
-            if (config.provider !== preferredProvider && adapterMap[config.provider]) {
-                adaptersToTry.push(adapterMap[config.provider]);
-            }
-        }
-    } else {
-        for (const config of providerConfigs) {
-            if (adapterMap[config.provider]) {
-                adaptersToTry.push(adapterMap[config.provider]);
-            }
-        }
+    // Move the preferred provider to the front, only if it is allowed
+    if (preferredProvider && names.includes(preferredProvider)) {
+        names.splice(names.indexOf(preferredProvider), 1);
+        names.unshift(preferredProvider);
     }
+
+    const adaptersToTry = names.map((name) => adapterMap[name]);
 
     if (adaptersToTry.length === 0) {
         throw new Error('No enabled providers configured');

@@ -139,7 +139,7 @@ router.post('/',
 
         // if cache miss, call the LLM via router
         try {
-            const response = await routeRequest({ model, messages }, provider);
+            const response = await routeRequest({ model, messages }, req.apiKey.allowedProviders, provider);
 
             const latencyMs = Date.now() - startTime;
 
