@@ -27,7 +27,8 @@ Think of it as Nginx — but for LLMs.
                              │
                              ▼
                     ┌─────────────────┐
-                    │  Cache Check    │  ← SHA-256 hash lookup in Redis
+                    │  Cache Check    │  ← Tier 1: SHA-256 exact lookup in Redis
+                    │  (2-Tier)       │  ← Tier 2: LangChain semantic similarity (≥ 0.90)
                     └────────┬────────┘
                              │
                ┌─────────────┴─────────────┐
@@ -37,22 +38,22 @@ Think of it as Nginx — but for LLMs.
       response ($0 cost)          │  Router Service  │
                                   └────────┬────────┘
                                            │
-                          ┌────────────────┼────────────────┐
-                          ▼                ▼                ▼
-                   ┌────────────┐  ┌────────────┐  ┌────────────┐
-                   │   Groq     │  │  Mistral    │  │   Mock     │
-                   │ (priority1)│  │ (priority2)│  │ (priority3)│
-                   └────────────┘  └────────────┘  └────────────┘
-                          │
-                          │ (tries next on failure)
-                          ▼
+                                  ┌────────┴────────┐
+                                  ▼                 ▼
+                           ┌────────────┐    ┌────────────┐
+                           │   Groq     │    │  Mistral   │
+                           │ (priority1)│    │ (priority2)│
+                           └────────────┘    └────────────┘
+                                  │
+                                  │ (tries next on failure)
+                                  ▼
                     ┌─────────────────┐
                     │ Cost Calculator │  ← tokens × price from DB
                     └────────┬────────┘
                              │
                              ▼
                     ┌─────────────────┐
-                    │  Cache Writer   │  ← Store response in Redis with TTL
+                    │  Cache Writer   │  ← Store exact + semantic cache in Redis
                     └────────┬────────┘
                              │
                              ▼
@@ -75,7 +76,7 @@ Think of it as Nginx — but for LLMs.
 |---|---|
 | Single LLM provider = single point of failure | Automatic fallback to next provider in priority order |
 | No visibility into LLM costs per user | Per API-key cost tracking stored in PostgreSQL |
-| Repeated identical prompts waste money | Redis prompt cache with TTL and hit rate analytics |
+| Repeated or similar prompts waste money | 2-tier Redis cache (SHA-256 exact + LangChain semantic similarity) with TTL |
 | Unlimited LLM calls = abuse | Sliding window rate limiting via Redis sorted sets |
 | Different provider APIs = messy code | Single `/v1/chat` endpoint works across all providers |
 
@@ -89,7 +90,8 @@ Think of it as Nginx — but for LLMs.
 | Express.js | HTTP server, middleware chain, REST API |
 | PostgreSQL | API keys, request logs, provider configs, cost data |
 | Prisma ORM | Type-safe DB access, migrations |
-| Redis | Prompt cache, rate limit sorted sets, BullMQ broker |
+| Redis | 2-tier prompt cache (exact + embeddings), rate limit sorted sets, BullMQ broker |
+| LangChain.js | Prompt embeddings (`MistralAIEmbeddings`) for semantic caching |
 | BullMQ | Async request logging queue + worker |
 | SHA-256 (crypto) | Prompt hash for cache keys, API key hashing |
 | Docker | Local Redis setup |
