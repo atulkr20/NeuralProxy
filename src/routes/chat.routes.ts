@@ -1,4 +1,3 @@
-import { getCachedResponse, setCachedResponse } from '../services/cache.service';
 import { getSemanticCachedResponse, setSemanticCachedResponse } from '../services/semanticCache.service';
 
 import { Router, Request, Response } from 'express';

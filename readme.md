@@ -109,16 +109,17 @@ src/
 │   └── analytics.routes.ts
 ├── middleware/
 │   ├── auth.middleware.ts
+│   ├── admin.middleware.ts
 │   ├── rateLimit.middleware.ts
 │   └── budget.middleware.ts
 ├── providers/
 │   ├── adapter.interface.ts
 │   ├── openai.adapter.ts
-│   ├── mistral.adapter.ts
-│   └── mock.adapter.ts
+│   └── mistral.adapter.ts
 ├── services/
 │   ├── router.service.ts
 │   ├── cache.service.ts
+│   ├── semanticCache.service.ts
 │   └── cost.service.ts
 ├── workers/
 │   └── logger.worker.ts
@@ -155,7 +156,7 @@ Response:
   "features": [
     "Multi-provider LLM routing (Groq, Mistral)",
     "Sliding window rate limiting via Redis",
-    "SHA-256 prompt caching",
+    "2-tier prompt caching (SHA-256 exact + LangChain semantic similarity)",
     "Async cost logging via BullMQ"
   ],
   "github": "github.com/atulkr20/neuralproxy",
@@ -231,8 +232,9 @@ On every request:
 4. `ZADD` — add current timestamp
 5. `EXPIRE` — auto-clean the key after TTL
 
-### SHA-256 Prompt Caching
-Cache key = SHA-256 of `model + JSON.stringify(messages)`. Same prompt = same hash = cache hit. Cached responses are stored in Redis with configurable TTL (default 1 hour). Cache hits cost $0 and skip the LLM call entirely.
+### 2-Tier Prompt Caching (Exact + Semantic)
+1. **Tier 1 (Exact Match):** Cache key = SHA-256 of `model + JSON.stringify(messages)`. Identical prompts return immediately from Redis at $0 cost.
+2. **Tier 2 (Semantic Match):** If Tier 1 misses, the prompt is embedded using LangChain (`MistralAIEmbeddings`) and compared against cached embeddings in Redis via cosine similarity (threshold ≥ 0.90). Rephrased prompts with the same meaning still hit the cache at $0 cost.
 
 ### Async Cost Logging via BullMQ
 Writing to PostgreSQL on every LLM request would add 10-30ms of latency to the hot path. Instead, NeuralProxy enqueues a log job immediately after the response is sent and returns to the client. A background worker picks it up and writes to DB asynchronously.
