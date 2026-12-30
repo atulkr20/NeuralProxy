@@ -4,8 +4,8 @@ import { ProviderAdapter, ChatRequest, ChatResponse } from "./adapter.interface"
 
 const httpsAgent = new https.Agent({ family: 4 });
 
-export class GeminiAdapter implements ProviderAdapter {
-  name = "gemini";
+export class MistralAdapter implements ProviderAdapter {
+  name = "mistral";
 
   async call(request: ChatRequest): Promise<ChatResponse> {
     const response = await axios.post(
@@ -27,7 +27,7 @@ export class GeminiAdapter implements ProviderAdapter {
       content: response.data.choices[0].message.content,
       inputTokens: response.data.usage.prompt_tokens,
       outputTokens: response.data.usage.completion_tokens,
-      provider: "gemini",
+      provider: "mistral",
     };
   }
 }

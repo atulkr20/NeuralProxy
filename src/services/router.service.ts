@@ -1,16 +1,13 @@
 import { ProviderAdapter, ChatRequest, ChatResponse } from "../providers/adapter.interface";
 import { OpenAIAdapter } from "../providers/openai.adapter";
-import { GeminiAdapter } from "../providers/gemini.adapter";
-import { MockAdapter } from "../providers/mock.adapter";
+import { MistralAdapter } from "../providers/mistral.adapter";
 import prisma from '../prisma';
 
 // Map the provider name to adapter instance
 const adapterMap: Record<string, ProviderAdapter> = {
     openai: new OpenAIAdapter(),
     groq: new OpenAIAdapter(),
-    gemini: new GeminiAdapter(),
-    mistral: new GeminiAdapter(),
-    anthropic: new MockAdapter(),
+    mistral: new MistralAdapter(),
 };
 
 export async function routeRequest(

@@ -12,7 +12,7 @@ export class OpenAIAdapter implements ProviderAdapter {
     const response = await axios.post(
       "https://api.groq.com/openai/v1/chat/completions",
       {
-        model: request.model || "llama-3.1-8b-instant",
+        model: request.model || "openai/gpt-oss-20b",
         messages: request.messages,
       },
       {

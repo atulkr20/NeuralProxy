@@ -33,7 +33,7 @@ const router = Router();
  *             properties:
  *               model:
  *                 type: string
- *                 example: llama-3.1-8b-instant
+ *                 example: openai/gpt-oss-20b
  *               messages:
  *                 type: array
  *                 items:

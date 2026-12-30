@@ -40,7 +40,7 @@ Think of it as Nginx — but for LLMs.
                           ┌────────────────┼────────────────┐
                           ▼                ▼                ▼
                    ┌────────────┐  ┌────────────┐  ┌────────────┐
-                   │   Groq     │  │  Gemini    │  │   Mock     │
+                   │   Groq     │  │  Mistral    │  │   Mock     │
                    │ (priority1)│  │ (priority2)│  │ (priority3)│
                    └────────────┘  └────────────┘  └────────────┘
                           │
@@ -114,7 +114,7 @@ src/
 ├── providers/
 │   ├── adapter.interface.ts
 │   ├── openai.adapter.ts
-│   ├── gemini.adapter.ts
+│   ├── mistral.adapter.ts
 │   └── mock.adapter.ts
 ├── services/
 │   ├── router.service.ts
@@ -153,7 +153,7 @@ Response:
   "version": "1.0.0",
   "status": "ok",
   "features": [
-    "Multi-provider LLM routing (Groq, Gemini)",
+    "Multi-provider LLM routing (Groq, Mistral)",
     "Sliding window rate limiting via Redis",
     "SHA-256 prompt caching",
     "Async cost logging via BullMQ"
@@ -177,7 +177,7 @@ Authorization: Bearer <api_key>
 
 Body:
 {
-  "model": "llama-3.1-8b-instant",
+  "model": "openai/gpt-oss-20b",
   "messages": [{ "role": "user", "content": "..." }],
   "provider": "openai"   // optional — uses priority order if not specified
 }
@@ -216,7 +216,7 @@ GET /v1/analytics/providers  — Provider health, latency, error rates
 ### Multi-Provider Routing + Automatic Fallback
 Each request can specify a preferred provider or NeuralProxy picks based on priority config stored in DB. If a provider fails (5xx, timeout, 429), it automatically tries the next one. 4xx validation errors do not trigger fallback — those are client errors.
 ```
-Try openai → fails → try gemini → fails → try anthropic → all failed → 500
+Try openai → fails → try mistral → fails → try anthropic → all failed → 500
 ```
 
 `fallback_used: true` is returned in the response and logged in DB.
@@ -249,7 +249,7 @@ Every API key has a `monthlyBudget` in USD. Before every request, the total spen
 DATABASE_URL=
 REDIS_URL=
 GROQ_API_KEY=
-GEMINI_API_KEY=
+MISTRAL_API_KEY=
 ADMIN_SECRET=
 CACHE_TTL_SECONDS=3600
 DEFAULT_RATE_LIMIT=60

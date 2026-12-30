@@ -55,7 +55,7 @@ app.get("/", (req, res) => {
     version: "1.0.0",
     status: "ok",
     features: [
-      "Multi-provider LLM routing (Groq, Gemini)",
+      "Multi-provider LLM routing (Groq, Mistral)",
       "Sliding window rate limiting via Redis",
       "SHA-256 prompt caching",
       "Async cost logging via BullMQ",

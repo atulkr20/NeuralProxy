@@ -47,7 +47,7 @@ function hashApiKey(rawKey: string): string {
  *                 type: array
  *                 items:
  *                   type: string
- *                 example: ["openai", "gemini"]
+ *                 example: ["openai", "mistral"]
  *     responses:
  *       201:
  *         description: API key created successfully
@@ -72,7 +72,7 @@ router.post('/', async (req: Request, res: Response) => {
             ownerId,
             rateLimit: rateLimit || 60,
             monthlyBudget: monthlyBudget || 10.00,
-            allowedProviders: allowedProviders || ['openai', 'gemini'],
+            allowedProviders: allowedProviders || ['openai', 'mistral'],
         },
     });
 
