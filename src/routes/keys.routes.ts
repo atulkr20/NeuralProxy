@@ -1,8 +1,12 @@
 import { Router, Request, Response } from 'express';
 import crypto from 'crypto';
-import prisma from '../prisma'
+import prisma from '../prisma';
+import { adminMiddleware } from '../middleware/admin.middleware';
 
 const router = Router();
+
+// Every route in this file needs the admin secret
+router.use(adminMiddleware);
 
 function hashApiKey(rawKey: string): string {
     return crypto.createHash('sha256').update(rawKey).digest('hex');
@@ -15,6 +19,8 @@ function hashApiKey(rawKey: string): string {
  *     tags:
  *       - Keys
  *     summary: Create a new API key
+ *     security:
+ *       - BearerAuth: []
  *     requestBody:
  *       required: true
  *       content:
@@ -85,6 +91,8 @@ router.post('/', async (req: Request, res: Response) => {
  *     tags:
  *       - Keys
  *     summary: Get API key details
+ *     security:
+ *       - BearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -126,6 +134,8 @@ router.get('/:id', async (req: Request, res: Response) => {
  *     tags:
  *       - Keys
  *     summary: Update API key settings
+ *     security:
+ *       - BearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -174,6 +184,42 @@ router.patch('/:id', async (req: Request, res: Response) => {
 
     const { keyHash, ...safeData } = apiKey;
     res.json(safeData);
+});
+
+/**
+ * @swagger
+ * /v1/keys/{id}:
+ *   delete:
+ *     tags:
+ *       - Keys
+ *     summary: Revoke an API key
+ *     security:
+ *       - BearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Key revoked
+ */
+// We do not delete the row, because request logs still point to it
+router.delete('/:id', async (req: Request, res: Response) => {
+    const id = String(req.params.id);
+
+    const result = await prisma.apiKey.updateMany({
+        where: { id },
+        data: { isActive: false },
+    });
+
+    if (result.count === 0) {
+        res.status(404).json({ error: 'API key not found' });
+        return;
+    }
+
+    res.json({ message: 'API key revoked' });
 });
 
 export default router;
