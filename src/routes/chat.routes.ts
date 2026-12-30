@@ -1,3 +1,6 @@
+import { getCachedResponse, setCachedResponse } from '../services/cache.service';
+import { getSemanticCachedResponse, setSemanticCachedResponse } from '../services/semanticCache.service';
+
 import { Router, Request, Response } from 'express';
 import crypto from 'crypto';
 
@@ -86,15 +89,15 @@ const router = Router();
 
 // Chat
 
-router.post('/', 
+router.post('/',
     authMiddleware,
     rateLimitMiddleware,
     budgetMiddleware,
-    async (req: Request, res: Response ) => {
+    async (req: Request, res: Response) => {
         const { model, messages, provider } = req.body;
 
-        if(!model || !messages ) {
-            res.status(400).json({ error: 'model and messages are required'});
+        if (!model || !messages) {
+            res.status(400).json({ error: 'model and messages are required' });
             return;
         }
 
@@ -102,14 +105,14 @@ router.post('/',
 
         // generate prompt hash for cache key and logging
         const promptHash = crypto
-        .createHash('sha256')
-        .update(model + JSON.stringify(messages))
-        .digest('hex');
+            .createHash('sha256')
+            .update(model + JSON.stringify(messages))
+            .digest('hex');
 
         // Check cache first
         const cached = await getCachedResponse(model, messages);
 
-        if(cached) {
+        if (cached) {
             // if cache hit, return immediately, no LLM call neede
             await logQueue.add('log-request', {
                 apiKeyId: req.apiKey.id,
@@ -136,6 +139,40 @@ router.post('/',
             });
             return;
         }
+        // Check semantic cache if exact cache missed 
+        try {
+            const semanticCached = await getSemanticCachedResponse(model, messages);
+
+            if (semanticCached) {
+                await logQueue.add('log-request', {
+                    apiKeyId: req.apiKey.id,
+                    provider: 'semantic_cache',
+                    model,
+                    promptHash,
+                    inputTokens: semanticCached.inputTokens,
+                    outputTokens: semanticCached.outputTokens,
+                    costUsd: 0,
+                    latencyMs: Date.now() - startTime,
+                    cacheHit: true,
+                    fallbackUsed: false,
+                    status: 'success',
+                });
+                res.json({
+                    content: semanticCached.content,
+                    provider_used: 'semantic_cache',
+                    cache_hit: true,
+                    tokens: {
+                        input: semanticCached.inputTokens,
+                        output: semanticCached.outputTokens,
+                    },
+                    cost_usd: 0,
+                });
+                return;
+            }
+        } catch (err) {
+            // If embeddings fails, skip semantic cache and fall through to LLM
+            console.error('Semantic cache lookup failed:', err);
+        }
 
         // if cache miss, call the LLM via router
         try {
@@ -150,8 +187,13 @@ router.post('/',
                 response.outputTokens
             );
 
-            // Store inn cache for next time
+            // Store in exact cache and semantic cache for next time
             await setCachedResponse(model, messages, response);
+            try {
+                await setSemanticCachedResponse(model, messages, response);
+            } catch (err) {
+                console.error('Semantic cache save failed:', err);
+            }
 
             // Enqueue log job async
             await logQueue.add('log-request', {
@@ -190,7 +232,7 @@ router.post('/',
                 inputTokens: 0,
                 outputTokens: 0,
                 costUsd: 0,
-                latencyMs: Date.now() -startTime,
+                latencyMs: Date.now() - startTime,
                 cacheHit: false,
                 fallbackUsed: true,
                 status: 'failed',

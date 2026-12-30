@@ -8,7 +8,7 @@ const embeddings = new MistralAIEmbeddings({
 });
 
 // Similarity score form 0 t0 1 (0.90 means 90% similar meaning)
-const SIMILARITRY_THRESHOLD = 0.9;
+const SIMILARITY_THRESHOLD = 0.9;
 
 interface CachedResponse {
     content: string;
@@ -17,7 +17,7 @@ interface CachedResponse {
 }
 
 interface SemanticCacheEntry {
-    content: string;
+    model: string;
     prompt: string;
     vector: number[];
     response: CachedResponse;
